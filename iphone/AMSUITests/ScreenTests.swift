@@ -64,9 +64,18 @@ final class ScreenTests: XCTestCase {
         see("15 of 48 classes taken")
         picture("6-summary")
         app.buttons["PDF report"].tap()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 30))
+        // The iPhone's own viewer names its close button differently from one iOS version to another.
+        let names = ["Done", "Close", "done", "close", "xmark", "QLOverlayDoneButtonAccessibilityIdentifier"]
+        let close = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
+        let opened = close.waitForExistence(timeout: 60)
         picture("7-pdf-report")
-        app.buttons["Done"].tap()
+        let parts = XCTAttachment(string: app.debugDescription)
+        parts.name = "7-pdf-report-parts.txt"
+        parts.lifetime = .keepAlways
+        add(parts)
+        XCTAssertTrue(opened, "The report did not open, or its close button has another name")
+        close.tap()
+        XCTAssertTrue(app.buttons["Send Report"].waitForExistence(timeout: 10))
         app.buttons["Send Report"].tap()
         XCTAssertTrue(app.textFields["name@university.edu"].waitForExistence(timeout: 10))
         picture("8-email")
