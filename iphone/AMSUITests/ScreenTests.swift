@@ -26,6 +26,25 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(text(part).waitForExistence(timeout: 10), "Not on the screen: " + part, line: line)
     }
 
+    /// Waits until the viewer has drawn the page: the middle of the screen is no longer all one colour.
+    private func reportIsVisible() -> Bool {
+        for _ in 0..<20 {
+            if let image = app.screenshot().image.cgImage {
+                let w = 60, h = 120
+                var grey = [UInt8](repeating: 255, count: w * h)
+                grey.withUnsafeMutableBytes { bytes in
+                    let c = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+                    c?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+                }
+                let middle = grey[(w * h / 5)..<(w * h * 4 / 5)]
+                if middle.filter({ $0 < 215 }).count > 40 { return true }
+            }
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        return false
+    }
+
     private func openCourse() {
         let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'EE-457'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20))
@@ -68,12 +87,14 @@ final class ScreenTests: XCTestCase {
         let names = ["Done", "Close", "done", "close", "xmark", "QLOverlayDoneButtonAccessibilityIdentifier"]
         let close = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
         let opened = close.waitForExistence(timeout: 60)
+        let shown = opened && reportIsVisible()
         picture("7-pdf-report")
         let parts = XCTAttachment(string: app.debugDescription)
         parts.name = "7-pdf-report-parts.txt"
         parts.lifetime = .keepAlways
         add(parts)
         XCTAssertTrue(opened, "The report did not open, or its close button has another name")
+        XCTAssertTrue(shown, "The report opened but its page stayed empty")
         close.tap()
         XCTAssertTrue(app.buttons["Send Report"].waitForExistence(timeout: 10))
         app.buttons["Send Report"].tap()
@@ -94,8 +115,12 @@ final class ScreenTests: XCTestCase {
         app.tabBars.buttons["Setup"].tap()
         see("Course code")
         picture("10-setup")
-        for _ in 0..<4 where !app.buttons["Delete this course"].isHittable { app.swipeUp() }
-        app.buttons["Delete this course"].tap()
+        // The button must scroll clear of the line and the tabs at the bottom, or a teacher could not tap it.
+        let delete = app.buttons["Delete this course"], line = text("Powered by")
+        func clear() -> Bool { delete.exists && delete.frame.maxY <= line.frame.minY }
+        for _ in 0..<5 where !clear() { app.swipeUp() }
+        XCTAssertTrue(clear(), "Delete this course stays behind the bottom bar")
+        delete.tap()
         XCTAssertTrue(app.alerts.buttons["Delete"].waitForExistence(timeout: 10))
         picture("11-delete-question")
         app.alerts.buttons["Delete"].tap()
