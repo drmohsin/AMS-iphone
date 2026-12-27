@@ -6,10 +6,10 @@ enum Demo {
     static let info = CourseInfo(code: "EE-457", title: "Power System Protection", perWeek: 3, semester: "Spring 2027",
                                  batch: "2022-2023", level: "Bachelors", department: "Electrical Engineering")
 
-    static func register(students: Int, weeks: Int, perWeek: Int = 3) -> Register {
+    static func register(students: Int, weeks: Int, perWeek: Int = 3, longName: Bool = true) -> Register {
         var r = Register()
         for n in 1...students {
-            try? r.add(name: n == 4 ? "Student with a rather long family name 4" : "Student \(n)",
+            try? r.add(name: longName && n == 4 ? "Student with a rather long family name 4" : "Student \(n)",
                        enrolment: "NED/\(1000 + n)/2023", roll: "EE-\(100 + n)")
         }
         let ids = r.students.map { $0.id }
@@ -31,7 +31,7 @@ enum Demo {
         store.setTeacher("Prof. Dr. Muhammad Mohsin Aman")
         store.setUniversity("ABC University")
         if let id = try? store.add(info) {
-            store.change(id, "A") { $0 = register(students: 30, weeks: 5) }
+            store.change(id, "A") { $0 = register(students: 30, weeks: 5, longName: false) }
             store.setOpenSection(id, "A")
         }
         return store
